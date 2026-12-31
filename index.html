@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>RehLight</title>
+<link rel="stylesheet" href="style.css">
+<script src="https://unpkg.com/@capacitor/core@5/dist/capacitor.js"></script>
+</head>
+<body>
+<div class="phone">
+  <div class="notch"></div>
+
+  <div class="header">
+    <div class="left">
+      <div class="icon-box">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="#000">
+          <path d="M6 2h12v3l-2 3v12a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V8L6 5V2zm3 9v9h6v-9H9z"/>
+        </svg>
+      </div>
+      <span class="brand">REHLIGHT</span>
+    </div>
+    <div class="status-box">
+      <span id="statusMode">STEADY</span>
+      <span id="statusBright">100%</span>
+    </div>
+  </div>
+
+  <div class="power-wrap">
+    <div class="power-ring" id="powerRing">
+      <button class="power-btn" id="powerBtn">
+        <span class="power-icon" id="powerIcon"></span>
+        <span class="power-text" id="powerText">ON</span>
+      </button>
+    </div>
+    <h2 id="lightStatus">LIGHT IS ON</h2>
+    <p id="lightSub">Tap to Turn Off</p>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <span>☀ BRIGHTNESS CONTROL</span>
+      <span class="yellow" id="brightValue">100%</span>
+    </div>
+    <input type="range" id="brightSlider" min="0" max="100" value="100">
+    <div class="range-labels">
+      <span>Dim (0%)</span>
+      <span>Bright (100%)</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <span>🎚 LIGHT MODE</span>
+    </div>
+    <div class="modes">
+      <button class="mode-btn active" data-mode="steady">Steady</button>
+      <button class="mode-btn" data-mode="blink">Blink</button>
+      <button class="mode-btn" data-mode="strobe">Strobe</button>
+      <button class="mode-btn" data-mode="sos">SOS</button>
+    </div>
+    <p class="small-text">Flash & Blinking Patterns</p>
+  </div>
+
+  <div class="card clap-card">
+    <div class="clap-left">
+      <span>👏 CLAP TO LIGHT</span>
+      <p class="small-text">Turn flashlight ON/OFF with a clap. Works on lock screen & unlocked</p>
+    </div>
+    <label class="switch">
+      <input type="checkbox" id="clapToggle">
+      <span class="slider"></span>
+    </label>
+  </div>
+</div>
+<script src="script.js"></script>
+</body>
+</html>
