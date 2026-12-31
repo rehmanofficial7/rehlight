@@ -35,6 +35,7 @@ jobs:
       - name: Create Native Android Wrapper
         run: |
           mkdir -p native_app/app/src/main/java/com/rehlight/app
+          mkdir -p native_app/gradle/wrapper
 
           cat > native_app/app/src/main/AndroidManifest.xml << 'EOF'
           <?xml version="1.0" encoding="utf-8"?>
