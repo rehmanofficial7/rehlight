@@ -1,0 +1,133 @@
+name: Build RehLight APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unzip Project Files
+        run: |
+          unzip -o DOC-20261230-WA0018.zip -d app_src
+          ls -la app_src
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Download Android SDK
+        run: |
+          mkdir -p ~/android-sdk/cmdline-tools
+          cd ~/android-sdk/cmdline-tools
+          wget https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+          unzip commandlinetools-linux-11076708_latest.zip
+          mv cmdline-tools latest
+          yes | ~/android-sdk/cmdline-tools/latest/bin/sdkmanager --licenses
+          ~/android-sdk/cmdline-tools/latest/bin/sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Create Native Android Wrapper
+        run: |
+          mkdir -p native_app/app/src/main/java/com/rehlight/app
+          mkdir -p native_app/app/src/main/assets
+          cp app_src/index.html app_src/script.js app_src/style.css native_app/app/src/main/assets/ 2>/dev/null || cp app_src/*/*.html app_src/*/*.js app_src/*/*.css native_app/app/src/main/assets/
+
+          cat > native_app/app/src/main/AndroidManifest.xml << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.rehlight.app">
+              <uses-permission android:name="android.permission.CAMERA"/>
+              <uses-permission android:name="android.permission.FLASHLIGHT"/>
+              <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+              <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+              <application android:label="RehLight" android:theme="@android:style/Theme.NoTitleBar">
+                  <activity android:name=".MainActivity" android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          cat > native_app/app/src/main/java/com/rehlight/app/MainActivity.java << 'EOF'
+          package com.rehlight.app;
+          import android.app.Activity;
+          import android.content.Context;
+          import android.hardware.camera2.CameraManager;
+          import android.os.Bundle;
+          import android.webkit.JavascriptInterface;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+
+          public class MainActivity extends Activity {
+              private WebView webView;
+              private CameraManager cameraManager;
+              private String cameraId;
+
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  webView = new WebView(this);
+                  setContentView(webView);
+                  webView.getSettings().setJavaScriptEnabled(true);
+                  webView.setWebViewClient(new WebViewClient());
+                  cameraManager = (CameraManager) getSystemService(Context.CAMERA_SERVICE);
+                  try { cameraId = cameraManager.getCameraIdList()[0]; } catch (Exception e) {}
+                  webView.addJavascriptInterface(new Bridge(), "AndroidBridge");
+                  webView.loadUrl("file:///android_asset/index.html");
+              }
+
+              class Bridge {
+                  @JavascriptInterface
+                  public void setTorch(boolean on, float brightness) {
+                      try { cameraManager.setTorchMode(cameraId, on); } catch (Exception e) {}
+                  }
+              }
+          }
+          EOF
+
+          cat > native_app/build.gradle << 'EOF'
+          buildscript {
+              repositories { google(); mavenCentral() }
+              dependencies { classpath 'com.android.tools.build:gradle:8.1.0' }
+          }
+          allprojects { repositories { google(); mavenCentral() } }
+          EOF
+
+          cat > native_app/settings.gradle << 'EOF'
+          include ':app'
+          EOF
+
+          cat > native_app/app/build.gradle << 'EOF'
+          apply plugin: 'com.android.application'
+          android {
+              namespace 'com.rehlight.app'
+              compileSdk 34
+              defaultConfig {
+                  applicationId "com.rehlight.app"
+                  minSdk 23
+                  targetSdk 34
+                  versionCode 1
+                  versionName "1.0"
+              }
+          }
+          EOF
+
+      - name: Build APK
+        run: |
+          cd native_app
+          gradle wrapper
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: RehLight-APK
+          path: native_app/app/build/outputs/apk/debug/app-debug.apk
