@@ -24,7 +24,6 @@ window._blinkState = false;
 
 // ===== Sound Engine =====
 let audioCtx = null;
-
 function initAudio() {
   if (!audioCtx) {
     audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -288,10 +287,30 @@ clapToggle.addEventListener('change', () => {
   if (clapToggle.checked) startNativeClap();
   else if (window.AndroidBridge && window.AndroidBridge.stopClapDetection) window.AndroidBridge.stopClapDetection();
 });
+
+// ==== YEH NAYA FUNCTION CLAP SE UI SYNC KAREGA ====
+window.onClapStateChanged = function(state) {
+  isOn = state;
+  if (isOn) {
+    currentMode = 'steady';
+    applyMode();
+    playTorchOnSound();
+  } else {
+    stopAllModes();
+    playTorchOffSound();
+  }
+  updatePowerUI();
+};
+
 window.onClapDetected = function() {
-  powerBtn.click();
+  // fallback for older builds
+  isOn = !isOn;
+  if (isOn) applyMode();
+  else stopAllModes();
+  updatePowerUI();
 };
 
 isOn = false;
 currentMode = null;
 updatePowerUI();
+startNativeClap();
