@@ -2,14 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
 <title>RehLight</title>
 <link rel="stylesheet" href="style.css">
-<script src="https://unpkg.com/@capacitor/core@5/dist/capacitor.js"></script>
 </head>
 <body>
-<div class="phone">
-  <div class="notch"></div>
+<div class="phone" id="mainScreen">
 
   <div class="header">
     <div class="left">
@@ -21,7 +20,7 @@
       <span class="brand">REHLIGHT</span>
     </div>
     <div class="status-box">
-      <span id="statusMode">STEADY</span>
+      <span id="statusMode">OFF</span>
       <span id="statusBright">100%</span>
     </div>
   </div>
@@ -30,31 +29,32 @@
     <div class="power-ring" id="powerRing">
       <button class="power-btn" id="powerBtn">
         <span class="power-icon" id="powerIcon"></span>
-        <span class="power-text" id="powerText">ON</span>
+        <span class="power-text" id="powerText">OFF</span>
       </button>
     </div>
-    <h2 id="lightStatus">LIGHT IS ON</h2>
-    <p id="lightSub">Tap to Turn Off</p>
+    <h2 id="lightStatus">LIGHT IS OFF</h2>
+    <p id="lightSub">Tap to Turn On</p>
   </div>
 
+  <!-- Screen Light Section -->
   <div class="card">
     <div class="card-head">
-      <span>☀ BRIGHTNESS CONTROL</span>
-      <span class="yellow" id="brightValue">100%</span>
+      <span>💡 SCREEN LIGHT</span>
     </div>
-    <input type="range" id="brightSlider" min="0" max="100" value="100">
-    <div class="range-labels">
-      <span>Dim (0%)</span>
-      <span>Bright (100%)</span>
+    <div class="modes">
+      <button class="mode-btn" id="colorPickerBtn">Screen Light</button>
+      <button class="mode-btn" id="screenStrobeBtn">Screen Strobe</button>
     </div>
+    <p class="small-text">Color Light & Disco Strobe</p>
   </div>
 
+  <!-- Flashlight Mode -->
   <div class="card">
     <div class="card-head">
       <span>🎚 LIGHT MODE</span>
     </div>
     <div class="modes">
-      <button class="mode-btn active" data-mode="steady">Steady</button>
+      <button class="mode-btn" data-mode="steady">Steady</button>
       <button class="mode-btn" data-mode="blink">Blink</button>
       <button class="mode-btn" data-mode="strobe">Strobe</button>
       <button class="mode-btn" data-mode="sos">SOS</button>
@@ -62,17 +62,40 @@
     <p class="small-text">Flash & Blinking Patterns</p>
   </div>
 
+  <!-- Clap -->
   <div class="card clap-card">
     <div class="clap-left">
       <span>👏 CLAP TO LIGHT</span>
-      <p class="small-text">Turn flashlight ON/OFF with a clap. Works on lock screen & unlocked</p>
+      <p class="small-text">Turn flashlight ON/OFF with a clap</p>
     </div>
     <label class="switch">
-      <input type="checkbox" id="clapToggle">
+      <input type="checkbox" id="clapToggle" checked>
       <span class="slider"></span>
     </label>
   </div>
+
+  <!-- Click Sound -->
+  <div class="card clap-card">
+    <div class="clap-left">
+      <span>🔊 BUTTON SOUND</span>
+      <p class="small-text">Play sound on button click</p>
+    </div>
+    <label class="switch">
+      <input type="checkbox" id="soundToggle" checked>
+      <span class="slider"></span>
+    </label>
+  </div>
+
 </div>
+
+<!-- Color Picker Fullscreen -->
+<div class="color-picker-screen" id="colorPickerScreen">
+  <button class="close-color" id="closeColor">✕</button>
+  <h3>Choose a Color</h3>
+  <div class="color-grid" id="colorGrid"></div>
+  <button class="white-btn" id="whiteLightBtn">⚪ White Torch</button>
+</div>
+
 <script src="script.js"></script>
 </body>
 </html>
