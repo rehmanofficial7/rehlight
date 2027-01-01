@@ -84,6 +84,7 @@ jobs:
               private String cameraId;
               private static final int MIC_PERMISSION_CODE = 101;
               public static boolean torchState = false;
+              public static boolean clapEnabled = true;
 
               @Override
               protected void onCreate(Bundle savedInstanceState) {
@@ -132,17 +133,6 @@ jobs:
                   }
               }
 
-              // ClapService se UI update ke liye
-              public static void notifyWebViewState(WebView wv, boolean state) {
-                  if (wv != null) {
-                      wv.post(new Runnable() {
-                          public void run() {
-                              wv.evaluateJavascript("window.onClapStateChanged && window.onClapStateChanged(" + state + ")", null);
-                          }
-                      });
-                  }
-              }
-
               class Bridge {
                   @JavascriptInterface
                   public void setTorch(boolean on, float brightness) {
@@ -154,11 +144,13 @@ jobs:
 
                   @JavascriptInterface
                   public void startClapDetection() {
+                      clapEnabled = true;
                       requestMicPermission();
                   }
 
                   @JavascriptInterface
                   public void stopClapDetection() {
+                      clapEnabled = false;
                       stopService(new Intent(MainActivity.this, ClapService.class));
                   }
 
@@ -194,6 +186,13 @@ jobs:
               private CameraManager cameraManager;
               private String cameraId;
               private static final int SAMPLE_RATE = 44100;
+              private static final double CLAP_THRESHOLD = 2600.0;
+              private static final long CLAP_MIN_GAP_MS = 250;
+              private static final long CLAP_MAX_GAP_MS = 700;
+              private static final long RESET_TIME_MS = 1000;
+              private static final long TOGGLE_COOLDOWN_MS = 2000;
+              private long firstClapTime = 0;
+              private long lastToggleTime = 0;
 
               @Override
               public void onCreate() {
@@ -207,7 +206,7 @@ jobs:
               public int onStartCommand(Intent intent, int flags, int startId) {
                   Notification notif = new Notification.Builder(this, "rehlight_channel")
                       .setContentTitle("RehLight")
-                      .setContentText("Clap to Light is listening...")
+                      .setContentText("Double Clap is listening...")
                       .setSmallIcon(android.R.drawable.ic_menu_info_details)
                       .build();
                   startForeground(1, notif);
@@ -238,16 +237,30 @@ jobs:
                           short[] buffer = new short[minBuf];
                           try {
                               audioRecord.startRecording();
-                              long lastClap = 0;
                               while (running) {
+                                  if (!MainActivity.clapEnabled) {
+                                      Thread.sleep(100);
+                                      continue;
+                                  }
                                   int read = audioRecord.read(buffer, 0, buffer.length);
                                   if (read > 0) {
                                       double sum = 0;
                                       for (int i = 0; i < read; i++) sum += Math.abs(buffer[i]);
                                       double avg = sum / read;
-                                      if (avg > 1200 && System.currentTimeMillis() - lastClap > 400) {
-                                          lastClap = System.currentTimeMillis();
-                                          toggleTorch();
+                                      long now = System.currentTimeMillis();
+                                      if (avg > CLAP_THRESHOLD && now - lastToggleTime > TOGGLE_COOLDOWN_MS) {
+                                          if (firstClapTime == 0) {
+                                              firstClapTime = now;
+                                          } else {
+                                              long gap = now - firstClapTime;
+                                              if (gap >= CLAP_MIN_GAP_MS && gap <= CLAP_MAX_GAP_MS) {
+                                                  toggleTorch();
+                                                  lastToggleTime = now;
+                                                  firstClapTime = 0;
+                                              } else if (gap > RESET_TIME_MS) {
+                                                  firstClapTime = now;
+                                              }
+                                          }
                                       }
                                   }
                               }
@@ -263,7 +276,6 @@ jobs:
                   try {
                       MainActivity.torchState = !MainActivity.torchState;
                       cameraManager.setTorchMode(cameraId, MainActivity.torchState);
-                      // UI ko notify karo
                       Intent broadcast = new Intent("REHLIGHT_TORCH_STATE");
                       broadcast.putExtra("state", MainActivity.torchState);
                       sendBroadcast(broadcast);
@@ -302,8 +314,8 @@ jobs:
                   applicationId "com.rehlight.app"
                   minSdk 23
                   targetSdk 34
-                  versionCode 5
-                  versionName "5.0"
+                  versionCode 9
+                  versionName "9.0"
               }
           }
           EOF
