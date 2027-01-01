@@ -5,21 +5,87 @@ const powerRing = document.getElementById('powerRing');
 const lightStatus = document.getElementById('lightStatus');
 const lightSub = document.getElementById('lightSub');
 const statusMode = document.getElementById('statusMode');
-const statusBright = document.getElementById('statusBright');
-const brightSlider = document.getElementById('brightSlider');
-const brightValue = document.getElementById('brightValue');
-const modeBtns = document.querySelectorAll('.mode-btn');
+const modeBtns = document.querySelectorAll('.mode-btn[data-mode]');
 const clapToggle = document.getElementById('clapToggle');
+const soundToggle = document.getElementById('soundToggle');
+const colorPickerBtn = document.getElementById('colorPickerBtn');
+const screenStrobeBtn = document.getElementById('screenStrobeBtn');
+const colorPickerScreen = document.getElementById('colorPickerScreen');
+const closeColor = document.getElementById('closeColor');
+const colorGrid = document.getElementById('colorGrid');
+const whiteLightBtn = document.getElementById('whiteLightBtn');
 
-let isOn = true;
-let currentMode = 'steady';
+let isOn = false;
+let currentMode = null;
 let interval = null;
+let screenStrobeInterval = null;
+let screenStrobeActive = false;
 window._blinkState = false;
 
+// ===== Sound Engine =====
+let audioCtx = null;
+
+function initAudio() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+}
+
+function playClickSound() {
+  if (!soundToggle.checked) return;
+  try {
+    initAudio();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.frequency.value = 1000;
+    osc.type = 'sine';
+    gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.05);
+    osc.start(audioCtx.currentTime);
+    osc.stop(audioCtx.currentTime + 0.05);
+  } catch (e) {}
+}
+
+function playTorchOnSound() {
+  if (!soundToggle.checked) return;
+  try {
+    initAudio();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(600, audioCtx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(1400, audioCtx.currentTime + 0.08);
+    gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.12);
+    osc.start(audioCtx.currentTime);
+    osc.stop(audioCtx.currentTime + 0.12);
+  } catch (e) {}
+}
+
+function playTorchOffSound() {
+  if (!soundToggle.checked) return;
+  try {
+    initAudio();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(1200, audioCtx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(400, audioCtx.currentTime + 0.08);
+    gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.12);
+    osc.start(audioCtx.currentTime);
+    osc.stop(audioCtx.currentTime + 0.12);
+  } catch (e) {}
+}
+
 function setTorch(on, brightness = 1) {
-  if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Flashlight) {
-    window.Capacitor.Plugins.Flashlight.set({ enabled: on }).catch(err => console.log('Torch error:', err));
-  } else if (window.AndroidBridge && window.AndroidBridge.setTorch) {
+  if (window.AndroidBridge && window.AndroidBridge.setTorch) {
     window.AndroidBridge.setTorch(on, brightness);
   } else {
     console.log('Torch:', on, brightness);
@@ -53,100 +119,179 @@ function updatePowerUI() {
   powerIcon.innerHTML = isOn ? ON_ICON : OFF_ICON;
   lightStatus.textContent = isOn ? 'LIGHT IS ON' : 'LIGHT IS OFF';
   lightSub.textContent = isOn ? 'Tap to Turn Off' : 'Tap to Turn On';
+  statusMode.textContent = isOn ? (currentMode ? currentMode.toUpperCase() : 'STEADY') : 'OFF';
 }
 
 powerBtn.addEventListener('click', () => {
-  isOn = !isOn;
+  if (isOn) {
+    isOn = false;
+    stopAllModes();
+    setTorch(false);
+    playTorchOffSound();
+  } else {
+    isOn = true;
+    currentMode = 'steady';
+    applyMode();
+    playTorchOnSound();
+  }
   updatePowerUI();
-  if (!isOn) stopPattern();
-  else applyMode();
-});
-
-brightSlider.addEventListener('input', () => {
-  const val = brightSlider.value;
-  brightValue.textContent = val + '%';
-  statusBright.textContent = val + '%';
-  if (isOn) setTorch(true, val / 100);
 });
 
 modeBtns.forEach(btn => {
   btn.addEventListener('click', () => {
-    modeBtns.forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    currentMode = btn.dataset.mode;
-    statusMode.textContent = currentMode.toUpperCase();
-    if (isOn) applyMode();
+    const mode = btn.dataset.mode;
+    if (isOn && currentMode === mode) {
+      isOn = false;
+      currentMode = null;
+      stopAllModes();
+      setTorch(false);
+      playTorchOffSound();
+      modeBtns.forEach(b => b.classList.remove('active'));
+    } else {
+      stopAllModes();
+      currentMode = mode;
+      isOn = true;
+      modeBtns.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      applyMode();
+      playTorchOnSound();
+    }
+    updatePowerUI();
   });
 });
 
-function stopPattern() {
+function stopAllModes() {
   if (interval) { clearInterval(interval); interval = null; }
   setTorch(false);
 }
 
 function applyMode() {
-  stopPattern();
-  const bright = brightSlider.value / 100;
+  stopAllModes();
   if (!isOn) return;
-  if (currentMode === 'steady') {
-    setTorch(true, bright);
-  } else if (currentMode === 'blink') {
-    interval = setInterval(() => {
-      window._blinkState = !window._blinkState;
-      setTorch(window._blinkState, bright);
-    }, 500);
+  if (currentMode === 'steady') setTorch(true);
+  else if (currentMode === 'blink') {
+    interval = setInterval(() => { window._blinkState = !window._blinkState; setTorch(window._blinkState); }, 500);
   } else if (currentMode === 'strobe') {
-    interval = setInterval(() => {
-      window._blinkState = !window._blinkState;
-      setTorch(window._blinkState, bright);
-    }, 80);
+    interval = setInterval(() => { window._blinkState = !window._blinkState; setTorch(window._blinkState); }, 80);
   } else if (currentMode === 'sos') {
     const pattern = "...---...";
     let i = 0;
     interval = setInterval(() => {
       const char = pattern[i % pattern.length];
       const dur = char === '.' ? 150 : 450;
-      setTorch(true, bright);
-      setTimeout(() => setTorch(false), dur);
-      i++;
+      setTorch(true); setTimeout(() => setTorch(false), dur); i++;
     }, 700);
   }
 }
 
-let audioCtx, analyser, dataArray, micStream;
-clapToggle.addEventListener('change', async () => {
-  if (clapToggle.checked) {
-    try {
-      micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      const source = audioCtx.createMediaStreamSource(micStream);
-      analyser = audioCtx.createAnalyser();
-      analyser.fftSize = 512;
-      source.connect(analyser);
-      dataArray = new Uint8Array(analyser.frequencyBinCount);
-      detectClap();
-    } catch (e) {
-      alert('Microphone permission needed for Clap feature');
-      clapToggle.checked = false;
+const fullscreenColor = document.createElement('div');
+fullscreenColor.className = 'fullscreen-color';
+const fullscreenClose = document.createElement('button');
+fullscreenClose.className = 'fullscreen-close';
+fullscreenClose.textContent = '✕';
+fullscreenColor.appendChild(fullscreenClose);
+document.body.appendChild(fullscreenColor);
+
+function showFullscreenColor(color) {
+  fullscreenColor.style.background = color;
+  fullscreenColor.classList.add('show');
+}
+
+function hideFullscreenColor() {
+  fullscreenColor.classList.remove('show');
+  if (screenStrobeActive) {
+    clearInterval(screenStrobeInterval);
+    screenStrobeActive = false;
+    screenStrobeBtn.classList.remove('active');
+  }
+}
+
+fullscreenClose.addEventListener('click', () => {
+  playClickSound();
+  hideFullscreenColor();
+});
+
+const colors = [
+  '#FF0000','#FF4500','#FFA500','#FFD700',
+  '#FFFF00','#ADFF2F','#00FF00','#00FA9A',
+  '#00FFFF','#1E90FF','#0000FF','#8A2BE2',
+  '#FF00FF','#FF1493','#FFFFFF','#000000'
+];
+
+const discoColors = ['#FF0000','#00FF00','#0000FF','#FFD700','#00FFFF','#FF00FF'];
+
+colors.forEach(color => {
+  const div = document.createElement('div');
+  div.className = 'color-box';
+  div.style.background = color;
+  div.addEventListener('click', () => {
+    playClickSound();
+    colorPickerScreen.classList.remove('show');
+    if (screenStrobeActive) {
+      clearInterval(screenStrobeInterval);
+      screenStrobeActive = false;
+      screenStrobeBtn.classList.remove('active');
     }
+    showFullscreenColor(color);
+  });
+  colorGrid.appendChild(div);
+});
+
+colorPickerBtn.addEventListener('click', () => {
+  if (screenStrobeActive) {
+    clearInterval(screenStrobeInterval);
+    screenStrobeActive = false;
+    screenStrobeBtn.classList.remove('active');
+    hideFullscreenColor();
+  }
+  colorPickerScreen.classList.add('show');
+});
+
+closeColor.addEventListener('click', () => {
+  colorPickerScreen.classList.remove('show');
+});
+
+whiteLightBtn.addEventListener('click', () => {
+  colorPickerScreen.classList.remove('show');
+  if (screenStrobeActive) {
+    clearInterval(screenStrobeInterval);
+    screenStrobeActive = false;
+    screenStrobeBtn.classList.remove('active');
+  }
+  showFullscreenColor('#FFFFFF');
+});
+
+screenStrobeBtn.addEventListener('click', () => {
+  if (screenStrobeActive) {
+    clearInterval(screenStrobeInterval);
+    screenStrobeActive = false;
+    screenStrobeBtn.classList.remove('active');
+    hideFullscreenColor();
   } else {
-    if (micStream) micStream.getTracks().forEach(t => t.stop());
-    if (audioCtx) audioCtx.close();
+    screenStrobeActive = true;
+    screenStrobeBtn.classList.add('active');
+    fullscreenColor.classList.add('show');
+    let i = 0;
+    screenStrobeInterval = setInterval(() => {
+      fullscreenColor.style.background = discoColors[i % discoColors.length];
+      i++;
+    }, 120);
   }
 });
 
-function detectClap() {
-  if (!clapToggle.checked) return;
-  analyser.getByteFrequencyData(dataArray);
-  let sum = 0;
-  for (let i = 0; i < dataArray.length; i++) sum += dataArray[i];
-  const avg = sum / dataArray.length;
-  if (avg > 120) {
-    powerBtn.click();
-    setTimeout(() => {}, 300);
+function startNativeClap() {
+  if (window.AndroidBridge && window.AndroidBridge.startClapDetection) {
+    window.AndroidBridge.startClapDetection();
   }
-  requestAnimationFrame(detectClap);
 }
+clapToggle.addEventListener('change', () => {
+  if (clapToggle.checked) startNativeClap();
+  else if (window.AndroidBridge && window.AndroidBridge.stopClapDetection) window.AndroidBridge.stopClapDetection();
+});
+window.onClapDetected = function() {
+  powerBtn.click();
+};
 
+isOn = false;
+currentMode = null;
 updatePowerUI();
-applyMode();
