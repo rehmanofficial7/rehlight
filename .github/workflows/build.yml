@@ -226,7 +226,7 @@ jobs:
                                       double sum = 0;
                                       for (int i = 0; i < read; i++) sum += Math.abs(buffer[i]);
                                       double avg = sum / read;
-                                      if (avg > 3000 && System.currentTimeMillis() - lastClap > 400) {
+                                      if (avg > 1200 && System.currentTimeMillis() - lastClap > 400) {
                                           lastClap = System.currentTimeMillis();
                                           toggleTorch();
                                       }
