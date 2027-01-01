@@ -50,7 +50,7 @@ jobs:
               <uses-permission android:name="android.permission.WAKE_LOCK"/>
               <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
               <application android:label="RehLight" android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
-                  <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="portrait">
+                  <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="portrait" android:configChanges="orientation|screenSize|keyboardHidden">
                       <intent-filter>
                           <action android:name="android.intent.action.MAIN"/>
                           <category android:name="android.intent.category.LAUNCHER"/>
@@ -83,6 +83,7 @@ jobs:
               private CameraManager cameraManager;
               private String cameraId;
               private static final int MIC_PERMISSION_CODE = 101;
+              public static boolean torchState = false;
 
               @Override
               protected void onCreate(Bundle savedInstanceState) {
@@ -131,10 +132,24 @@ jobs:
                   }
               }
 
+              // ClapService se UI update ke liye
+              public static void notifyWebViewState(WebView wv, boolean state) {
+                  if (wv != null) {
+                      wv.post(new Runnable() {
+                          public void run() {
+                              wv.evaluateJavascript("window.onClapStateChanged && window.onClapStateChanged(" + state + ")", null);
+                          }
+                      });
+                  }
+              }
+
               class Bridge {
                   @JavascriptInterface
                   public void setTorch(boolean on, float brightness) {
-                      try { cameraManager.setTorchMode(cameraId, on); } catch (Exception e) {}
+                      try {
+                          cameraManager.setTorchMode(cameraId, on);
+                          torchState = on;
+                      } catch (Exception e) {}
                   }
 
                   @JavascriptInterface
@@ -145,6 +160,11 @@ jobs:
                   @JavascriptInterface
                   public void stopClapDetection() {
                       stopService(new Intent(MainActivity.this, ClapService.class));
+                  }
+
+                  @JavascriptInterface
+                  public boolean getTorchState() {
+                      return torchState;
                   }
               }
           }
@@ -173,7 +193,6 @@ jobs:
               private Thread clapThread;
               private CameraManager cameraManager;
               private String cameraId;
-              private boolean torchOn = false;
               private static final int SAMPLE_RATE = 44100;
 
               @Override
@@ -242,8 +261,12 @@ jobs:
 
               private void toggleTorch() {
                   try {
-                      torchOn = !torchOn;
-                      cameraManager.setTorchMode(cameraId, torchOn);
+                      MainActivity.torchState = !MainActivity.torchState;
+                      cameraManager.setTorchMode(cameraId, MainActivity.torchState);
+                      // UI ko notify karo
+                      Intent broadcast = new Intent("REHLIGHT_TORCH_STATE");
+                      broadcast.putExtra("state", MainActivity.torchState);
+                      sendBroadcast(broadcast);
                   } catch (Exception e) {}
               }
 
@@ -279,8 +302,8 @@ jobs:
                   applicationId "com.rehlight.app"
                   minSdk 23
                   targetSdk 34
-                  versionCode 4
-                  versionName "4.0"
+                  versionCode 5
+                  versionName "5.0"
               }
           }
           EOF
